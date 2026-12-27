@@ -1106,3 +1106,323 @@ dialog .note {
     padding-top: 18px;
   }
 }
+
+/* Katalog, panduan dan laporan lokal */
+aside {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+nav button:disabled {
+  opacity: 0.6;
+}
+.phase {
+  font-size: 13px;
+}
+.phase h3 {
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.phase h3 .tag {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.phase h4 {
+  margin-top: 18px;
+  font-weight: 640;
+  color: #d5e3f5;
+  font-size: 13px;
+}
+.phase p,
+.phase small {
+  color: #9cacc1;
+  font-size: 12px;
+  line-height: 1.62;
+}
+.phase p {
+  margin: 6px 0 0;
+}
+.phase small {
+  font-size: 11px;
+  display: block;
+  font-weight: 460;
+}
+.phase .mono {
+  overflow-wrap: anywhere;
+}
+.phase .tag {
+  white-space: normal;
+}
+.phase .line {
+  flex-wrap: wrap;
+}
+.phase select {
+  color: #d7e5f2;
+  background: #101923;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid #354453;
+  font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phase input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--main);
+  flex-shrink: 0;
+}
+.phase .btn {
+  font-size: 12px;
+  min-height: 36px;
+  padding: 8px 13px;
+  max-width: 100%;
+  white-space: normal;
+}
+.phase .btn:disabled,
+.phase select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.phase .consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 18px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ph-card,
+.phasebar {
+  padding: 20px;
+  margin-bottom: var(--gap, 15px);
+}
+.phasebar {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  background: linear-gradient(100deg, #142c31, #15202b 60%);
+  border-color: #254348;
+}
+.phasebar p {
+  margin: 3px 0 0;
+}
+.phasebar > svg {
+  color: var(--main);
+}
+.phasebar > :last-child {
+  margin-left: auto;
+}
+.bigcount {
+  font-size: 24px;
+  line-height: 1.15;
+  text-align: right;
+  font-weight: 640;
+  color: var(--main);
+}
+.phasegrid {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.76fr) minmax(0, 1.24fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.phasegrid.sms {
+  grid-template-columns: 0.9fr 1.1fr;
+}
+.picklist {
+  display: grid;
+  gap: 6px;
+  margin-top: 15px;
+}
+.picklist button,
+.switcher button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #121b27;
+  font-size: 12px;
+  font-weight: 590;
+}
+.picklist button {
+  justify-content: space-between;
+  min-width: 0;
+  text-align: left;
+  padding: 11px 12px;
+}
+.picklist button svg,
+.picklist button > span:last-child {
+  color: var(--quiet);
+}
+.picklist button.chosen,
+.picklist button:not(:disabled):hover {
+  color: var(--main);
+  border-color: #2d695f;
+  background: #173535;
+}
+.picklist button.chosen small,
+.picklist button.chosen svg {
+  color: #a1c9c5;
+}
+.picklist button small {
+  margin-top: 2px;
+}
+.specgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  overflow: hidden;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  margin: 16px 0;
+}
+.specgrid > div {
+  color: var(--quiet);
+  font-size: 11px;
+  background: #121c27;
+  padding: 12px;
+}
+.specgrid b {
+  display: block;
+  font-size: 12px;
+  color: #ebf5ff;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.noticebox {
+  border-radius: 9px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  line-height: 1.6;
+  font-size: 12px;
+  color: #aee5dc;
+  background: #142f33;
+  border: 1px solid #21464a;
+  margin: 15px 0;
+}
+.noticebox svg {
+  margin-top: 2px;
+}
+.ph-foot {
+  border-top: 1px solid var(--line);
+  margin: 18px 0 0;
+  padding-top: 13px;
+}
+.ph-foot .btn {
+  margin-top: 10px;
+}
+.ph-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+.ph-actions select {
+  flex: 1 1 130px;
+}
+.phase dialog .ph-card {
+  margin: 0;
+}
+.phase dialog .ph-actions {
+  justify-content: flex-end;
+}
+.detailoptions {
+  padding: 9px 18px 0;
+  font-size: 12px;
+}
+.detailoptions label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 13px 0 0;
+}
+.detailoptions select {
+  max-width: 61%;
+}
+.detailoptions .btn {
+  margin: 12px 0 2px;
+  width: 100%;
+  justify-content: center;
+}
+.phase .score {
+  margin-top: 14px;
+  font-size: 12px;
+}
+.score .track {
+  margin: 7px 0 0;
+  display: block;
+}
+.score .track i {
+  display: block;
+  background: #67e4ca;
+  height: 100%;
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(254px, 1fr));
+  gap: 0 25px;
+  margin-top: 14px;
+}
+.channels .line {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.channels b {
+  color: var(--quiet);
+  font-weight: 520;
+}
+.channels b.fixed {
+  color: #ffcf89;
+}
+.statline {
+  display: grid;
+  grid-template-columns: 1.15fr 0.76fr 1.45fr 2fr;
+  gap: 6px;
+  padding: 9px 0;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 680px) {
+  aside .brand {
+    margin-top: 17px;
+    margin-bottom: 18px;
+  }
+  aside .guard {
+    margin-top: 10px;
+    margin-bottom: 10px;
+  }
+  aside nav button {
+    min-height: 36px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 1040px) {
+  .ph-card,
+  .phasebar {
+    padding: 15px;
+  }
+  .phasegrid {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+  .phase .ph-actions {
+    gap: 6px;
+  }
+  .phase .btn {
+    padding: 8px 10px;
+  }
+  .statline {
+    font-size: 11px;
+  }
+}

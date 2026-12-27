@@ -1,9 +1,9 @@
 use regex::Regex;
 use serde::Serialize;
-use std::{
-    collections::{HashMap, HashSet},
-    time::Duration,
-};
+use std::collections::{HashMap, HashSet};
+#[cfg(not(test))]
+use std::time::Duration;
+#[cfg(not(test))]
 use tokio::{process::Command, time::timeout};
 
 type R<T> = Result<T, String>;
@@ -17,12 +17,12 @@ pub const FOCUS: [&str; 8] = [
     "com.xiaomi.midrop",
     "com.miui.theme.lite",
 ];
-#[derive(Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Phone {
     pub serial: String,
-    transport: String,
+    pub(super) transport: String,
 }
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct App {
     pub id: String,
     pub version: String,
@@ -34,8 +34,13 @@ pub struct App {
     pub processes: usize,
     pub focus: bool,
     pub protected: bool,
+    pub initial: Option<u8>,
+    pub notification: &'static str,
+    pub reason: &'static str,
+    pub impact: &'static str,
+    pub eligible: bool,
 }
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct Snapshot {
     pub model: String,
     pub code: String,
@@ -89,6 +94,36 @@ pub fn devices(s: &str) -> R<Phone> {
         transport: tr.to_string(),
     })
 }
+// Unit tests cannot spawn ADB. Validate transport and the bounded inbox query in memory.
+#[cfg(test)]
+pub(super) static READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+#[cfg(test)]
+async fn adb(args: &[&str], _: u64) -> R<String> {
+    match args {
+        ["devices", "-l"] => Ok("EXAMPLE device usb:2 transport_id:4".into()),
+        ["-t", "4", "shell", cmd] if *cmd == INFO => {
+            Ok("23028RN4DG\n0\nRedmi A2\n13\n33\nsample\noff\n".into())
+        }
+        ["-t", "4", "shell", cmd]
+            if cmd.contains("content query --uri content://sms/inbox --user 0") =>
+        {
+            assert!(cmd.contains("type=1 AND date>=") && cmd.contains(" AND date<="));
+            assert!(!cmd.contains("address"));
+            READS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if cmd.contains("--projection _id ") {
+                Ok("Row: 0 _id=4\nRow: 1 _id=8\n".into())
+            } else if cmd.contains("AND _id=4\"") {
+                Ok("Row: 0 body=Kode OTP contoh 000000\nRow: 1 body=pesan berikut".into())
+            } else if cmd.contains("AND _id=8\"") {
+                Ok("Row: 0 body=s.l.o.t bonus".into())
+            } else {
+                Err("Unexpected message query".into())
+            }
+        }
+        _ => Err("Unexpected mock ADB command".into()),
+    }
+}
+#[cfg(not(test))]
 async fn adb(args: &[&str], duration: u64) -> R<String> {
     let path = std::env::var_os("CLEANER_ADB").ok_or("Lokasi ADB belum disetel.")?;
     let proc = Command::new(path)
@@ -113,7 +148,7 @@ impl Phone {
     pub async fn info(&self) -> R<String> {
         self.read(INFO, 8).await
     }
-    async fn read(&self, cmd: &'static str, secs: u64) -> R<String> {
+    pub(super) async fn read(&self, cmd: &str, secs: u64) -> R<String> {
         adb(&["-t", &self.transport, "shell", cmd], secs).await
     }
 }
@@ -152,7 +187,7 @@ fn pss_by_package(text: &str) -> Option<HashMap<String, (u64, usize)>> {
         Some(map)
     }
 }
-fn parse(info: &str, pack: &str, ram: &str) -> R<Snapshot> {
+pub(super) fn parse(info: &str, pack: &str, ram: &str) -> R<Snapshot> {
     validate(info)?;
     let props: Vec<_> = info.lines().collect();
     if props.len() < 7 {
@@ -265,9 +300,17 @@ fn parse(info: &str, pack: &str, ram: &str) -> R<Snapshot> {
             role: role.into(),
             focus,
             protected,
+            initial: None,
+            notification: "unknown",
+            reason: "",
+            impact: "",
+            eligible: false,
             pss,
             processes: pss_map.get(id).map(|s| s.1).unwrap_or_default(),
         });
+    }
+    for app in &mut apps {
+        crate::policy::evaluate(app, &data, props[3] == "13" && props[4] == "33");
     }
     apps.sort_by(|a, b| a.id.cmp(&b.id));
     let ms = std::time::SystemTime::now()
@@ -295,11 +338,25 @@ fn parse(info: &str, pack: &str, ram: &str) -> R<Snapshot> {
         ms,
     })
 }
+// Only constant catalogue identifiers enter the shell. No names supplied by the UI.
+const GUARDS: &str = r#"echo ====ACCESS
+settings --user 0 get secure enabled_accessibility_services && echo END
+echo ====ADMINS
+dumpsys device_policy | sed -n '/Enabled Device Admins (User 0,/,/mPasswordOwner=/p' | grep -E 'Enabled Device Admins|/|mPasswordOwner=' | sed 's/mPasswordOwner=.*/END/'"#;
+pub(super) async fn inventory(d: &Phone) -> R<String> {
+    let mut cmd = format!("{PACK}\n{GUARDS}\n");
+    for name in FOCUS {
+        cmd.push_str(&format!(r#"echo ====pkg.{name}
+dumpsys package {name} | grep -E '^[ ]*Package \[|^    versionCode=|^    User [0-9]+: .*enabled=|android.permission.POST_NOTIFICATIONS: granted='
+"#));
+    }
+    d.read(&cmd, 22).await
+}
 pub async fn scan() -> R<(Phone, Snapshot)> {
     let d = device().await?;
     let info = d.read(INFO, 8).await?;
     validate(&info)?;
-    let packs = d.read(PACK, 14).await?;
+    let packs = inventory(&d).await?;
     let ram = d.read(RAM, 32).await?;
     if device().await? != d || d.read(INFO, 8).await? != info {
         return Err("Sambungan atau profil HP berubah. Hasil dibatalkan.".into());
@@ -349,7 +406,7 @@ Total PSS by OOM adjustment:
             "TESTONLY device usb:1 transport_id:bad",
             &format!("{USB}\n{USB}"),
         ] {
-            let msg = devices(s).unwrap_err();
+            let msg = devices(s).err().unwrap();
             assert!(!msg.contains("TESTONLY"));
         }
     }

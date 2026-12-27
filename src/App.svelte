@@ -49,9 +49,15 @@
     type Response,
     type Point,
   } from './data';
+  import Flask from '@lucide/svelte/icons/flask-conical';
+  import Bell from '@lucide/svelte/icons/bell-ring';
+  import Simulate from './Simulate.svelte';
+  import Interruption from './Interruption.svelte';
+  import Compare from './Compare.svelte';
+  import { emptyMarks, mark, notification, risk, type Marks } from './data';
   import Chart from './Chart.svelte';
-  const tabs = ['Ringkasan', 'Aplikasi', 'Pemantau RAM', 'Riwayat'];
-  const navIcons = [LayoutDashboard, Boxes, MemoryStick, History];
+  const tabs = ['Ringkasan', 'Aplikasi', 'Pemantau RAM', 'Riwayat', 'Simulasi', 'Iklan & SMS'];
+  const navIcons = [LayoutDashboard, Boxes, MemoryStick, History, Flask, Bell];
   const icons: Record<string, typeof Music2> = {
     music: Music2,
     picture: Image,
@@ -60,7 +66,48 @@
     theme: Palette,
     send: Send,
   };
-  const filters = ['Semua', 'Tinjauan', 'Sistem', 'Pengguna', 'Nonaktif', 'Dilindungi'];
+  const filters = [
+    'Semua',
+    'Tinjauan',
+    'Sistem',
+    'Pengguna',
+    'Nonaktif',
+    'Dilindungi',
+    'Wajib berfungsi',
+    'Diduga rekomendasi',
+    'Bisa disimulasikan',
+    'Izin aktif',
+    'RAM terukur',
+  ];
+  let marks = $state.raw<Marks>(emptyMarks()),
+    chosen = $state(''),
+    working = $state(false),
+    markNote = $state('');
+  async function annotate(kind: string, value: string, confirmed = false) {
+    if (blocked || !d || !saved)
+      throw new Error('Selesaikan pengukuran dan pastikan PostgreSQL aktif.');
+    working = true;
+    try {
+      marks = await bridge<Marks>('annotate', { scan: d.ms, kind, value, confirmed });
+    } finally {
+      working = false;
+    }
+  }
+  async function changeMark(kind: string, id: string) {
+    markNote = '';
+    try {
+      await annotate(kind, id);
+      markNote = 'Pilihan disimpan di ASUS.';
+    } catch (e) {
+      markNote = String(e);
+    }
+  }
+  function review(id: string) {
+    chosen = id;
+    dialog.close();
+    select(4);
+  }
+
   let page = $state(0),
     query = $state(''),
     filter = $state('Semua'),
@@ -79,6 +126,7 @@
     local = $state.raw<Point[]>([]),
     poll = false;
   let timer: ReturnType<typeof setInterval>;
+  let blocked = $derived(busy || auto || working);
   let d = $derived(result?.data);
   let saved = $derived(result?.history.status === 'ok');
   let history = $derived(saved ? (result?.history.rows ?? []) : local);
@@ -106,7 +154,11 @@
             (filter === 'Pengguna' && !a.system) ||
             (filter === 'Tinjauan' && a.focus) ||
             (filter === 'Nonaktif' && a.disabled) ||
-            (filter === 'Dilindungi' && a.protected)) &&
+            (filter === 'Dilindungi' && (a.protected || marks.keep.includes(a.id))) ||
+            (filter === 'Bisa disimulasikan' && risk(a, marks) === filter) ||
+            (filter === 'Izin aktif' && a.notification === 'allowed') ||
+            (filter === 'RAM terukur' && a.pss != null) ||
+            mark(a, marks) === filter) &&
           (a.id + ' ' + label(a) + ' ' + a.role).toLowerCase().includes(query.trim().toLowerCase()),
       )
       .sort(
@@ -145,6 +197,7 @@
     select(1);
   }
   async function show(a: AppInfo) {
+    markNote = '';
     detail = a;
     await tick();
     dialog.showModal();
@@ -159,19 +212,24 @@
     stop();
     local = [];
     series = [];
+    marks = emptyMarks();
+    chosen = '';
     result = undefined;
     detail = null;
     dialog?.close();
   }
   async function scan() {
-    if (busy) return;
+    if (busy || working) return;
     busy = true;
     offline = '';
     notice = '';
     if (auto) deadline = Date.now() + 30000;
     else series = [];
     try {
-      const r = await bridge<Response>('inspect_phone');
+      const r = await bridge<Response>('inspect_phone', {
+        sample: auto ? series.length + 1 : null,
+      });
+      marks = r.history.marks ?? emptyMarks();
       result = r;
       local = [point(r), ...local].slice(0, 100);
       if (detail) {
@@ -203,13 +261,13 @@
     }
   }
   async function check() {
-    if (!result || busy || poll || auto) return;
+    if (!result || busy || poll || auto || working) return;
     poll = true;
     const current = result;
     try {
       await bridge('connection');
     } catch (e) {
-      if (!busy && result === current) lost(String(e));
+      if (!working && !busy && result === current) lost(String(e));
     } finally {
       poll = false;
     }
@@ -248,7 +306,7 @@
         muted: a.disabled,
         g: a.protected && !a.disabled,
       },
-    ]}>{advice(a)}</span
+    ]}>{marks.keep.includes(a.id) ? 'Wajib berfungsi' : a.eligible ? 'Simulasi' : advice(a)}</span
   >
 {/snippet}
 {#snippet ramList(list: AppInfo[])}
@@ -273,15 +331,18 @@
     </div>
     <div class="sectioncap">PERANGKAT</div>
     <nav>
-      {#each navIcons as Icon, i}
-        <button
-          class={{ current: page === i }}
-          title={tabs[i]}
-          aria-label={tabs[i]}
-          onclick={() => select(i)}
-          aria-current={page === i ? 'page' : undefined}
-          ><Icon size={18} />{tabs[i]}{#if i === 1 && d}<small>{apps.length}</small>{/if}</button
-        >
+      {#each [0, 1, 4, 5, 2, 3] as i}
+        {#each [navIcons[i]] as Icon}
+          <button
+            disabled={working}
+            class={{ current: page === i }}
+            title={tabs[i]}
+            aria-label={tabs[i]}
+            onclick={() => select(i)}
+            aria-current={page === i ? 'page' : undefined}
+            ><Icon size={18} />{tabs[i]}{#if i === 1 && d}<small>{apps.length}</small>{/if}</button
+          >
+        {/each}
       {/each}
     </nav>
     <div class="spacer"></div>
@@ -297,7 +358,7 @@
         ? 'PostgreSQL lokal'
         : result
           ? 'Sesi lokal'
-          : 'Ubuntu lokal'}<span class="version">0.1</span>
+          : 'Ubuntu lokal'}<span class="version">0.2</span>
     </div>
   </aside>
   <main bind:this={main}>
@@ -313,12 +374,16 @@
       </div>
       {#if auto}<button class="btn ghost" onclick={monitor}
           ><Square size={15} /> Hentikan sesi</button
-        >{:else}<button class="btn" disabled={busy} onclick={scan}
+        >{:else}<button class="btn" disabled={busy || working} onclick={scan}
           >{#if busy}<LoaderCircle size={17} class="spin" /> Memindai{:else}<ScanLine size={18} />
             {d ? 'Pindai ulang' : 'Pindai HP'}{/if}</button
         >{/if}
     </header>
-    {#if d}
+    {#if page === 5}
+      {#key d?.ms}
+        <Interruption {d} {marks} {saved} {annotate} {blocked} bind:working />
+      {/key}
+    {:else if d}
       {#if !saved}<div class="note alert">
           <CircleAlert size={17} />{result?.history.status}. Data pemindaian ini hanya tersedia
           selama sesi.
@@ -450,7 +515,7 @@
               <span class="flex items-center gap-3 min-w-0"
                 >{@render icon(a)}<span class="appname"
                   ><b class="cut">{label(a)}</b><span class="cut"
-                    >{label(a) === a.id ? 'Versi ' + a.version : a.id}</span
+                    >{mark(a, marks) || (label(a) === a.id ? 'Versi ' + a.version : a.id)}</span
                   ></span
                 ></span
               >
@@ -465,11 +530,15 @@
             </div>
           {/each}
         </article>
+      {:else if page === 4}
+        {#key d.ms}
+          <Simulate {d} {saved} {marks} {blocked} {chosen} bind:working />
+        {/key}
       {:else if page === 2}
         <article class="graph">
           <div class="paneltitle">
             <h3>RAM tersedia <small>MiB</small></h3>
-            <button class="btn ghost" onclick={monitor} disabled={busy && !auto}
+            <button class="btn ghost" onclick={monitor} disabled={(busy && !auto) || working}
               >{#if auto}<Square size={14} /> Hentikan{:else}<Timer size={16} /> Ukur 5 sampel{/if}</button
             >
           </div>
@@ -497,6 +566,7 @@
                 >{/if}{:else}Maksimal 20 pembacaan terakhir, berdasarkan urutan pindai.{/if}
           </div>
         </article>
+        {#if !auto}<Compare {d} {blocked} bind:working />{/if}
         {#if notice}<div class="note"><CheckCheck size={16} />{notice}</div>{/if}
         <div class="columns equal">
           <article class="memtop">
@@ -545,7 +615,7 @@
         </article>
         <div class="caption">
           <LockKeyhole size={15} /> Riwayat berisi angka ringkasan. Identitas perangkat disamarkan dan
-          isi SMS tidak dibaca.
+          isi SMS tidak disimpan.
         </div>
       {/if}
     {:else}
@@ -597,7 +667,35 @@
         >
       </div>
     </div>
-    <div class="note"><Info size={17} />{desc(detail)}</div>
+    <div class="note"><Info size={17} />{detail.reason || desc(detail)}</div>
+    <div class="phase detailoptions">
+      <div class="line"><span>Izin notifikasi</span><b>{notification(detail)}</b></div>
+      <label
+        >Penanda pribadi
+        <select
+          aria-label="Penanda pribadi"
+          disabled={blocked || !saved}
+          value={marks.keep.includes(detail.id)
+            ? 'keep'
+            : marks.suggested.includes(detail.id)
+              ? 'suggested'
+              : 'clear'}
+          onchange={(e) => detail && changeMark(e.currentTarget.value, detail.id)}
+        >
+          <option value="clear">Ikuti aturan katalog</option><option value="keep"
+            >Wajib berfungsi</option
+          ><option value="suggested">Diduga rekomendasi</option>
+        </select>
+      </label>
+      <p>
+        Diduga rekomendasi hanya penanda untuk pemeriksaan manual. Perlindungan aplikasi pengguna
+        tetap berlaku.
+      </p>
+      {#if markNote}<p role="status">{markNote}</p>{/if}
+      <button class="btn ghost" disabled={blocked} onclick={() => detail && review(detail.id)}
+        >Lihat risiko dan simulasi</button
+      >
+    </div>
     <div class="caption">
       <LockKeyhole size={14} /> Hanya baca · tidak ada tindakan pada perangkat.
     </div>

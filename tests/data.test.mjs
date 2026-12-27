@@ -22,3 +22,16 @@ test('status sistem dan peran utama lebih diutamakan daripada tinjauan', () => {
   assert.equal(advice({ ...app, disabled: true }), 'Nonaktif');
   assert.match(desc({ ...app, shared: true }), /UID/);
 });
+
+test('penanda rekomendasi tidak membuka akses ke aplikasi yang dilindungi', async () => {
+  const { risk, mark, emptyMarks } = await import('../src/data.ts');
+  const app = { id: 'com.whatsapp', protected: true, eligible: false };
+  const marks = emptyMarks();
+  marks.suggested.push(app.id);
+  assert.equal(mark(app, marks), 'Diduga rekomendasi');
+  assert.equal(risk(app, marks), 'Dilindungi');
+  const optional = { id: 'test.example', protected: false, eligible: true };
+  assert.equal(risk(optional, marks), 'Bisa disimulasikan');
+  marks.keep.push(optional.id);
+  assert.equal(risk(optional, marks), 'Dilindungi');
+});

@@ -39,5 +39,7 @@ fi
 if [[ "$("${admin[@]}" "SELECT count(*) FROM pg_database WHERE datname='k3cleaner'")" = 0 ]];then
   createdb -U k3clean_owner k3cleaner
 fi
-psql -X -U k3clean_owner -d k3cleaner -q -v ON_ERROR_STOP=1 -f src-tauri/migrations/001.sql
+for migration in src-tauri/migrations/[0-9][0-9][0-9].sql; do
+  psql -X -U k3clean_owner -d k3cleaner -q -v ON_ERROR_STOP=1 -f "$migration"
+done
 psql -X -Atc "select current_database(), current_user, inet_server_addr() is null, count(*) from cleaner.scans"

@@ -1762,7 +1762,7 @@ dependencies = [
 
 [[package]]
 name = "k3guard-android-cleaner"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hmac 0.13.0",
  "regex",
@@ -1772,6 +1772,7 @@ dependencies = [
  "sqlx",
  "tauri",
  "tauri-build",
+ "time",
  "tokio",
 ]
 

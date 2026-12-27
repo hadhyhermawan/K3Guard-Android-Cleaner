@@ -1,6 +1,6 @@
 {
   "productName": "K3Guard Android Cleaner",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.k3guard.androidcleaner",
   "build": { "frontendDist": "../dist" },
   "app": {

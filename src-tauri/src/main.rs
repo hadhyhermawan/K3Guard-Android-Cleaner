@@ -1,4 +1,8 @@
 mod phone;
+mod policy;
+mod report;
+mod session;
+mod sms;
 use hmac::{Hmac, KeyInit, Mac};
 use phone::Snapshot;
 use serde::Serialize;
@@ -9,18 +13,16 @@ use sqlx::{
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{path::PathBuf, time::Duration};
 use tokio::time::timeout;
-// Retain the active transport only in this process. Do not combine two phones in a RAM series.
-static ACTIVE: std::sync::Mutex<Option<phone::Phone>> = std::sync::Mutex::new(None);
-fn same_phone(phone: &phone::Phone) -> Result<(), String> {
-    let mut active = ACTIVE.lock().map_err(|_| "Status USB tidak tersedia.")?;
-    if active.as_ref().is_some_and(|old| old != phone) {
-        *active = None;
-        return Err("Sambungan USB berganti. Mulai pemindaian baru.".into());
-    }
-    Ok(())
-}
 static RUNNING: AtomicBool = AtomicBool::new(false);
 struct Permit;
+impl Permit {
+    fn take() -> Result<Self, String> {
+        if RUNNING.swap(true, Ordering::AcqRel) {
+            return Err("Operasi lain sedang berjalan.".into());
+        }
+        Ok(Self)
+    }
+}
 impl Drop for Permit {
     fn drop(&mut self) {
         RUNNING.store(false, Ordering::Release)
@@ -29,6 +31,9 @@ impl Drop for Permit {
 
 #[derive(Serialize, Default)]
 struct History {
+    #[serde(skip)]
+    key: Option<String>,
+    marks: session::Marks,
     rows: Vec<serde_json::Value>,
     status: String,
 }
@@ -60,16 +65,8 @@ async fn history(serial: &str, s: &Snapshot) -> Result<History, &'static str> {
         .iter()
         .map(|v| format!("{:02x}", v))
         .collect::<String>();
-    let host = std::env::var("PGHOST").map_err(|_| "Soket lokal tidak tersedia")?;
-    let opt = PgConnectOptions::new()
-        .socket(host)
-        .port(55439)
-        .username("k3clean_app")
-        .database("k3cleaner")
-        .ssl_mode(PgSslMode::Disable);
-    let mut db = PgConnection::connect_with(&opt)
-        .await
-        .map_err(|_| "PostgreSQL lokal offline")?;
+    let mut db = database().await?;
+    let marks = session::marks(&mut db, &id).await?;
     let mut tx = db.begin().await.map_err(|_| "Transaksi lokal gagal")?;
     sqlx::query("INSERT INTO cleaner.scans(device_key,captured_at,model,android,packages,system_count,disabled,mem_kib,available_kib,selected_pss_kib,selected_count) VALUES ($1,to_timestamp($2::double precision/1000),$3,$4,$5,$6,$7,$8,$9,$10,$11)")
    .bind(&id).bind(s.ms as f64).bind(&s.model).bind(&s.os).bind(s.apps.len() as i32).bind(s.system as i32)
@@ -81,47 +78,60 @@ async fn history(serial: &str, s: &Snapshot) -> Result<History, &'static str> {
         .await
         .map_err(|_| "Penyimpanan belum terverifikasi")?;
     Ok(History {
+        key: Some(id),
+        marks,
         status: "ok".into(),
         rows,
     })
 }
+async fn database() -> Result<PgConnection, &'static str> {
+    let host = std::env::var("PGHOST").map_err(|_| "Soket lokal tidak tersedia")?;
+    let opt = PgConnectOptions::new()
+        .socket(host)
+        .port(55439)
+        .username("k3clean_app")
+        .database("k3cleaner")
+        .ssl_mode(PgSslMode::Disable);
+    PgConnection::connect_with(&opt)
+        .await
+        .map_err(|_| "PostgreSQL lokal offline")
+}
 #[tauri::command]
-async fn inspect_phone() -> Result<ResultData, String> {
-    if RUNNING.swap(true, Ordering::AcqRel) {
-        return Err("Pemindaian lain masih berjalan.".into());
-    }
-    let _permit = Permit;
-    let (d, data) = match phone::scan().await {
-        Ok(scan) => scan,
-        Err(e) => {
-            if let Ok(mut a) = ACTIVE.lock() {
-                *a = None;
-            }
-            return Err(e);
-        }
-    };
-    same_phone(&d)?;
+async fn inspect_phone(sample: Option<u8>) -> Result<ResultData, String> {
+    let _permit = Permit::take()?;
+    let (d, data) = phone::scan().await.inspect_err(|_| session::reset())?;
+    session::same(&d)?;
     let history = timeout(Duration::from_secs(7), history(&d.serial, &data))
         .await
         .unwrap_or(Err("Penyimpanan lokal tidak merespons"))
         .unwrap_or_else(|status| History {
             status: status.into(),
-            rows: vec![],
+            ..History::default()
         });
-    *ACTIVE.lock().map_err(|_| "Status USB tidak tersedia.")? = Some(d);
+    session::register(d, &data, &history, sample)?;
     Ok(ResultData { data, history })
 }
 #[tauri::command]
 async fn connection() -> Result<(), String> {
-    let d = phone::device().await?;
-    phone::validate(&d.info().await?)?;
-    same_phone(&d)
+    if RUNNING.load(Ordering::Acquire) {
+        return Ok(());
+    }
+    let d = phone::device().await.inspect_err(|_| session::reset())?;
+    let info = d.info().await.inspect_err(|_| session::reset())?;
+    phone::validate(&info).inspect_err(|_| session::reset())?;
+    session::same(&d)
 }
 fn main() {
     if std::env::args().any(|s| s == "--diagnose") {
-        match tauri::async_runtime::block_on(inspect_phone()) {
+        match tauri::async_runtime::block_on(inspect_phone(None)) {
             Ok(v) => {
                 let d = v.data;
+                println!(
+                    "eligible={} protected={} fixed={}",
+                    d.apps.iter().filter(|a| a.eligible).count(),
+                    d.apps.iter().filter(|a| a.protected).count(),
+                    d.apps.iter().filter(|a| a.notification == "fixed").count()
+                );
                 println!("model={} android={} packages={} system={} disabled={} pss={} memory_kib={} available_kib={} selected={} history={} rows={}",d.model,d.os,d.apps.len(),d.system,d.disabled,d.pss_ok,d.total,d.available,d.seen,v.history.status,v.history.rows.len());
                 if !d.pss_ok || v.history.status != "ok" {
                     std::process::exit(2)
@@ -135,7 +145,16 @@ fn main() {
         return;
     }
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![inspect_phone, connection])
+        .invoke_handler(tauri::generate_handler![
+            inspect_phone,
+            connection,
+            session::annotate,
+            session::prepare,
+            session::decide,
+            session::ram_report,
+            policy::demo_simulation,
+            sms::demo_sms
+        ])
         .run(tauri::generate_context!())
         .expect("Peluncuran Cleaner gagal");
 }

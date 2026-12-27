@@ -9,6 +9,11 @@ export type AppInfo = {
   processes: number;
   focus: boolean;
   protected: boolean;
+  eligible: boolean;
+  reason: string;
+  notification: string;
+  impact: string;
+  initial: number | null;
 };
 export type Point = {
   ms: number;
@@ -30,11 +35,33 @@ export type Phone = Omit<Point, 'packages'> & {
   pss_ok: boolean;
   apps: AppInfo[];
 };
-export type Response = { data: Phone; history: { status: string; rows: Point[] } };
-export const bridge = <T>(method: string): Promise<T> => {
+export type Marks = { keep: string[]; suggested: string[]; incidents: [string, boolean, number][] };
+export const emptyMarks = (): Marks => ({ keep: [], suggested: [], incidents: [] });
+export const notification = (a: AppInfo) =>
+  ({ fixed: 'Dikunci sistem', allowed: 'Izin aktif', denied: 'Izin tidak diberikan' })[
+    a.notification
+  ] || 'Belum diverifikasi';
+export function mark(a: AppInfo, m: Marks) {
+  return m.keep.includes(a.id)
+    ? 'Wajib berfungsi'
+    : m.suggested.includes(a.id)
+      ? 'Diduga rekomendasi'
+      : '';
+}
+export const risk = (a: AppInfo, m: Marks) =>
+  a.disabled
+    ? 'Nonaktif'
+    : m.keep.includes(a.id) || a.protected
+      ? 'Dilindungi'
+      : a.eligible
+        ? 'Bisa disimulasikan'
+        : 'Perlu tinjauan';
+export type Update = (kind: string, value: string, confirmed?: boolean) => Promise<void>;
+export type Response = { data: Phone; history: { status: string; rows: Point[]; marks: Marks } };
+export const bridge = <T>(method: string, args?: Record<string, unknown>): Promise<T> => {
   const tauri = (window as any).__TAURI__;
   return tauri
-    ? tauri.core.invoke(method)
+    ? tauri.core.invoke(method, args)
     : Promise.reject('Buka aplikasi desktop untuk menghubungkan ADB.');
 };
 export function num(x: number, precision = 1) {

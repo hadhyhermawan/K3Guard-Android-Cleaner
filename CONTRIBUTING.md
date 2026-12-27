@@ -9,6 +9,10 @@ Buka issue untuk menjelaskan masalah, buat branch dari main, lalu ajukan pull re
 | `src/App.svelte` | Navigasi, status USB, filter, dan siklus pengambilan sampel |
 | `src/data.ts` dan `src/Chart.svelte` | Label paket, statistik dan grafik |
 | `src-tauri/src/phone.rs` | Validasi profil, perintah ADB tetap, penguraian paket dan PSS |
+| `src-tauri/src/policy.rs` | Katalog risiko v2 dan persyaratan simulasi |
+| `src-tauri/src/session.rs` | Sesi terikat perangkat, penanda, persetujuan sekali pakai |
+| `src-tauri/src/sms.rs` | Pengelompokan lokal dan keluaran agregat |
+| `src-tauri/src/report.rs` | Statistik berpasangan dan ekspor terbatas |
 | `src-tauri/src/main.rs` | Perintah Tauri, pencegahan pemindaian bersamaan, dan riwayat |
 | `src-tauri/migrations/` | Skema dan izin database lokal |
 | `scripts/` | Build, instalasi, peluncur desktop, layanan PostgreSQL, dan integrasi kunci |
@@ -37,3 +41,10 @@ Bangun frontend sebelum mengompilasi Rust agar aset dapat disematkan. Untuk mera
 - Jika menguji ponsel pilot, bandingkan hitungan dengan `adb -d shell pm list packages --user 0 | grep -c '^package:'`. Periksa kategori sistem dengan opsi `-s` dan paket nonaktif dengan `-d` pada perintah pm. Laporkan selisihnya tanpa menyertakan keluaran mentah.
 - Uji integrasi opsional setelah instalasi dengan `(source scripts/env.sh && .local/bin/k3guard-android-cleaner --diagnose)`. Perintah ini menambahkan satu ringkasan ke riwayat lokal jika HP didukung dan penyimpanan tersedia.
 - Sebelum push, periksa `git diff --cached --check`, `git diff --cached --stat`, dan isi berkas yang berubah. Gunakan hanya contoh uji buatan.
+
+## Uji penerimaan Phase 2
+
+- **U-03** menguji penolakan paket di luar katalog, perubahan versi dan kondisi, perangkat berganti, dua klik serta persetujuan kedaluwarsa. Jalur simulasi hanya menghasilkan ringkasan.
+- **U-07** menguji dua kelompok pengukuran, nilai negatif, sampel kurang, versi berubah, penyamaran data, serta hak akses berkas hasil ekspor.
+- **U-08** menguji SMS sintetis. Dalam build tes, fungsi ADB diganti dengan data tiruan di memori. Penghitung kueri kotak masuk harus tetap nol ketika izin ditolak atau target berganti.
+- Jangan pakai pesan pribadi, dump perangkat, atau data hasil pengguna sebagai fixture. Jangan mengurangi perlindungan demi menaikkan jumlah paket yang lolos.

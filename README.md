@@ -1,8 +1,8 @@
 # K3Guard Android Cleaner
 
-Aplikasi desktop Ubuntu untuk memeriksa paket Android dan pemakaian RAM melalui kabel USB. Versi 0.1.0 menjalankan **audit baca saja** untuk Redmi A2 (23028RN4DG), pengguna utama Android 0.
+Aplikasi desktop Ubuntu untuk memeriksa paket Android dan pemakaian RAM melalui kabel USB. Versi 0.2.0 menjalankan **audit dan simulasi baca saja** untuk Redmi A2 (23028RN4DG), pengguna utama Android 0.
 
-Tujuan awalnya membantu pemilik HP mengenali aplikasi bawaan yang layak ditinjau, mengukur pemakaian memori, dan menjaga aplikasi penting tetap berfungsi. Versi ini belum menonaktifkan paket, memblokir iklan, atau membaca isi SMS.
+Tujuan awalnya membantu pemilik HP mengenali aplikasi bawaan yang layak ditinjau, mengukur pemakaian memori, dan menjaga aplikasi penting tetap berfungsi. Versi ini tidak mengubah paket, izin, DNS, kanal notifikasi, atau pesan di HP.
 
 ## Yang bisa diperiksa
 
@@ -10,10 +10,34 @@ Tujuan awalnya membantu pemilik HP mengenali aplikasi bawaan yang layak ditinjau
 | --- | --- |
 | Ringkasan | Lihat status USB, Android, RAM tersedia, jumlah paket, dan proses dengan pemakaian RAM tertinggi. |
 | Aplikasi | Cari nama atau ID paket. Pisahkan sistem, pengguna, nonaktif, dan paket yang dilindungi. |
+| Simulasi | Lihat risiko, keadaan awal, dampak dan rencana pemulihan satu paket. Coba contoh sintetis jika tidak ada paket yang memenuhi syarat. |
+| Iklan & SMS | Telusuri asal promosi, catat kejadian, periksa panduan spam dan coba delapan SMS buatan. |
 | Pemantau RAM | Mulai pengukuran lima sampel dengan interval sasaran 30 detik. Lihat median, rentang, dan grafik. |
 | Riwayat | Periksa hingga 100 ringkasan terbaru untuk perangkat yang terhubung. |
 
 **Baca angka RAM dengan hati-hati.** MemAvailable menunjukkan perkiraan memori yang tersedia. PSS membagi penggunaan halaman memori bersama secara proporsional. Pemetaan proses ke aplikasi mengandalkan nama proses. Aplikasi dengan UID bersama dan proses yang tidak teramati ditampilkan dengan tanda —. Penurunan pemakaian sesaat belum membuktikan penghematan.
+
+## Phase 2 · Tinjau sebelum bertindak
+
+### Aplikasi dan notifikasi
+
+Di **Aplikasi**, buka detail paket lalu pilih penanda pribadi. **Wajib berfungsi** menghalangi simulasi, termasuk untuk paket katalog. **Diduga rekomendasi** memudahkan peninjauan dan tidak membuka perlindungan. Android dapat menggolongkan aplikasi yang ditawarkan saat penyiapan awal sebagai aplikasi pengguna. Asal pemasangan saja belum cukup untuk mengetahui pilihan pemilik.
+
+Aplikasi pengguna dan komponen penting dilindungi secara default. Versi katalog ini hanya meninjau profil Redmi A2 pada Android 13, API 33. Simulasi memerlukan keadaan paket yang bisa diverifikasi, persetujuan bahwa fiturnya tidak digunakan, dan konfirmasi sekali pakai. Paket yang tidak dikenal, berperan penting, nonaktif, berbagi UID, terkunci, atau belum jelas ketergantungannya ditahan. Jumlah yang dapat disimulasikan bisa nol.
+
+**Iklan & SMS → Sumber iklan** memisahkan status izin notifikasi dari bukti asal iklan. Tekan lama notifikasi di HP untuk memeriksa aplikasi dan kanalnya. Catat hanya kejadian yang teramati. Penanda sumber terkonfirmasi harus dipilih sendiri. Daftar izin menampilkan paket katalog, bukan isi notifikasi. Aplikasi tidak menonaktifkan seluruh notifikasi.
+
+### Perlindungan SMS
+
+**Uji 8 contoh** bekerja dengan teks sintetis. **Tinjau izin** menampilkan perangkat dan rentang 1, 7 atau 30 hari. Pilihan awal adalah Batal. Hanya **Izinkan sekali** yang memulai analisis SMS masuk melalui ADB. Permintaan berlaku selama 90 detik dan tidak dapat digunakan ulang. Tidak ada pemindaian SMS berkala. Jika Android menolak akses, gunakan panduan manual tanpa mengubah izin. Batas per analisis adalah 200 pesan dan 90 detik.
+
+Aturan memprioritaskan dugaan OTP, pengingat tagihan, pesan kerja dan peringatan. Indikasi kuat memerlukan istilah spesifik dan petunjuk kedua. Kategori bisa keliru dan tidak mengukur akurasi. Aplikasi tidak membuka tautan, membalas, memblokir atau melaporkan pesan. Panduan resmi tersedia untuk [perlindungan spam](https://support.google.com/messages/answer/9327903?hl=id), [pelaporan dan koreksi](https://support.google.com/messages/answer/9061432?hl=id) serta [pesan bisnis RCS](https://support.google.com/messages/answer/7513219?hl=id).
+
+### Laporan RAM
+
+Di **Pemantau RAM**, jalankan dua sesi lima sampel dengan kondisi serupa, lalu pilih satu paket dan tekan **Lihat laporan**. Satu pemindaian saja dapat dilihat sebelum ada sesi. Paket dengan versi berubah atau UID bersama tidak diberi PSS nol. Selisih memerlukan lima pengukuran sah di kedua sisi. RAM tersedia dihitung B − A dan penurunan PSS dihitung A − B. Angka negatif dipertahankan.
+
+**Ekspor MD + CSV** menyimpan waktu pengukuran UTC, jumlah sampel, median, rentang dan selisih dalam KiB di `~/.local/share/k3guard-android-cleaner/laporan`. Tidak ada nama paket, serial, ID perangkat atau hasil SMS. Data rinci kedua sesi hanya tersedia dalam memori selama sambungan yang sama.
 
 ## Mulai dari kode sumber
 
@@ -48,17 +72,17 @@ Perintah build menjalankan tes sintetis tanpa HP dan menghasilkan biner pengemba
 
 ## Data dan batas akses
 
-- Rust menyediakan dua perintah Tauri untuk memindai dan memeriksa sambungan. Antarmuka tidak dapat mengirim perintah shell bebas.
+- Rust membatasi operasi Tauri pada fungsi yang telah ditentukan. Antarmuka tidak dapat mengirim perintah shell bebas.
 - ADB memeriksa pengguna, model dan koneksi USB. Pemindaian ditolak jika ada beberapa perangkat, profil tidak sesuai, atau sambungan berubah selama pembacaan.
-- Aplikasi membaca identitas paket pengelola SMS utama saja. Isi pesan, nomor pengirim, dan kontak tidak diambil.
+- Pemindaian standar hanya mengenali aplikasi pengelola SMS. Analisis opsional memproses ID sementara dan isi SMS masuk di memori setelah persetujuan. Nomor pengirim dan kontak tidak diminta. Hanya hitungan dikirim ke tampilan. Menutup hasil atau berpindah halaman menghapus ringkasan dari tampilan.
 - Daftar paket dan proses dipakai di memori. PostgreSQL menyimpan waktu, model, versi Android, jumlah paket dan ringkasan RAM. Nomor seri diproses menjadi ID lokal dengan HMAC dan kunci di Secret Service. Nomor seri mentah tidak disimpan di tabel.
-- Klaster lokal menggunakan soket Unix tanpa pendengar TCP. Lokasi standarnya `~/.local/share/k3guard-android-cleaner/postgres`. Pengguna aplikasi hanya dapat menambah dan membaca baris. Tampilan membatasi jumlah baris yang dibaca, tanpa menghapus riwayat lama.
+- Klaster lokal menggunakan soket Unix tanpa pendengar TCP. Lokasi standarnya `~/.local/share/k3guard-android-cleaner/postgres`. Riwayat pemindaian hanya dapat dibaca dan ditambah oleh akun aplikasi. Penanda pribadi menyimpan ID paket yang dipilih dan dapat diperbarui atau dihapus. Catatan gangguan menyimpan tanggal, lokasi tampilan dan konfirmasi, tanpa teks notifikasi. Tampilan membatasi jumlah baris yang dibaca, tanpa menghapus riwayat lama.
 - Jika kunci atau database tidak tersedia, lihat pemberitahuan pada layar. Pengukuran yang tidak tersimpan hanya tersedia selama sesi.
 - Layanan riwayat dapat dihentikan setelah menutup aplikasi dengan `scripts/postgres.sh stop`. Peluncur akan menjalankannya kembali saat dibuka.
 
 ## Pengembangan
 
-Lihat [panduan kontribusi](CONTRIBUTING.md) untuk struktur kode, cara menguji tanpa HP dan aturan privasi. Rencana berikutnya mencakup simulasi tindakan, evaluasi risiko aplikasi, dan pengujian pemulihan sebelum mempertimbangkan perubahan pada HP.
+Lihat [panduan kontribusi](CONTRIBUTING.md) untuk struktur kode, cara menguji tanpa HP dan aturan privasi. Phase 3 direncanakan untuk memvalidasi pemulihan dengan paket uji nonkritis yang telah disetujui secara terpisah.
 
 ## Lisensi
 
