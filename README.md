@@ -59,3 +59,7 @@ Perintah build menjalankan tes sintetis tanpa HP dan menghasilkan biner pengemba
 ## Pengembangan
 
 Lihat [panduan kontribusi](CONTRIBUTING.md) untuk struktur kode, cara menguji tanpa HP dan aturan privasi. Rencana berikutnya mencakup simulasi tindakan, evaluasi risiko aplikasi, dan pengujian pemulihan sebelum mempertimbangkan perubahan pada HP.
+
+## Lisensi
+
+Kode proyek ini tersedia dengan [Lisensi MIT](LICENSE). Lisensi masing-masing dependensi tetap berlaku.
