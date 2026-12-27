@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="236" viewBox="0 0 160 236">
+<defs>
+ <linearGradient id="side" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="#4b737b"/><stop offset=".56" stop-color="#90b0b5"/><stop offset="1" stop-color="#31515b"/></linearGradient>
+ <linearGradient id="screen" x1=".18" y1=".03" x2=".7" y2=".9"><stop stop-color="#032633"/><stop offset=".4" stop-color="#137c8b"/><stop offset=".64" stop-color="#1ee2bf"/><stop offset="1" stop-color="#18577b"/></linearGradient>
+ <linearGradient id="wave" x1=".18" y1=".13" x2=".8" y2=".5"><stop stop-color="#83ffcd"/><stop offset=".55" stop-color="#09aeab"/><stop offset="1" stop-color="#143d63"/></linearGradient>
+ <clipPath id="clip"><rect x="35" y="13" width="90" height="206" rx="11"/></clipPath>
+</defs>
+<g transform="rotate(11 80 116)">
+ <rect x="28" y="6" width="102" height="221" rx="17" fill="#08131e" stroke="url(#side)" stroke-width="2"/>
+ <path stroke="#45858e" stroke-width="2" d="M131 51v33m0 8v19"/>
+ <g clip-path="url(#clip)"><rect x="35" y="13" width="90" height="206" fill="url(#screen)"/>
+ <path d="M25 122Q64 80 81 77T139 20V255H11Z" fill="#0c4558"/>
+ <path d="M25 151Q51 83 105 83T151 58V250H16Z" fill="url(#wave)"/>
+ <path d="M24 169C56 87 108 161 141 94V221H28" fill="#032d44"/>
+ <path d="M32 184C61 124 120 209 140 113V250H32" fill="url(#screen)"/>
+ <path d="M35 198C61 124 133 260 140 146V250H35" fill="#063243"/>
+ <path d="M69 12q5 1 6 5a5 5 0 0 0 10 0q1-4 6-5" fill="#08131e"/><circle cx="80" cy="17" r="2" fill="#153041"/>
+ <g fill="#fff"><rect x="46" y="21" width="10" height="1.4" rx=".7"/><rect x="108" y="21" width="7" height="2.6" rx=".6"/><path d="M101 24h5v-4Z"/><rect x="66" y="212" width="28" height="1.4" rx=".7"/></g>
+ </g></g></svg>
